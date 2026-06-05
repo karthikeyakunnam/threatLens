@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ThreatLens | Security Operations Dashboard</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo-area">
+                <i class="fa-solid fa-circle-nodes logo-icon"></i>
+                <span class="logo-text">Threat<span>Lens</span></span>
+            </div>
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-tab="dashboard">
+                    <i class="fa-solid fa-gauge-high"></i> Dashboard
+                </a>
+                <a href="#" class="nav-item" data-tab="alerts">
+                    <i class="fa-solid fa-bell"></i> Alerts
+                </a>
+                <a href="#" class="nav-item" data-tab="incidents">
+                    <i class="fa-solid fa-shield-halved"></i> Incidents
+                </a>
+                <a href="#" class="nav-item" data-tab="threat-scores">
+                    <i class="fa-solid fa-skull-crossbones"></i> Risk Scores
+                </a>
+                <a href="#" class="nav-item" data-tab="iocs">
+                    <i class="fa-solid fa-ban"></i> IOC Blocklist
+                </a>
+            </nav>
+            <div class="user-profile">
+                <div class="avatar"><i class="fa-solid fa-user-shield"></i></div>
+                <div class="user-info">
+                    <span class="username" id="nav-username">Guest Analyst</span>
+                    <span class="role" id="nav-role">Analyst Role</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="main-header">
+                <div class="header-title">
+                    <h1 id="page-title">Security Operations Center Dashboard</h1>
+                    <p class="subtitle">Real-time threat detection & intelligence correlation</p>
+                </div>
+                <div class="header-controls">
+                    <div class="connection-status" id="ws-status">
+                        <span class="status-indicator offline"></span>
+                        <span class="status-text">WS Connecting...</span>
+                    </div>
+                    <button class="btn btn-primary" id="btn-login-modal">
+                        <i class="fa-solid fa-lock"></i> Login / Register
+                    </button>
+                    <button class="btn btn-secondary" id="btn-logout" style="display: none;">
+                        <i class="fa-solid fa-right-from-bracket"></i> Logout
+                    </button>
+                </div>
+            </header>
+
+            <!-- TAB: Dashboard -->
+            <section class="tab-pane active" id="tab-dashboard">
+                <!-- Metrics Grid -->
+                <div class="metrics-grid">
+                    <div class="metric-card glow-blue">
+                        <div class="metric-icon"><i class="fa-solid fa-shield-virus"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-title">Total Alerts</span>
+                            <span class="metric-value" id="val-total-alerts">0</span>
+                        </div>
+                    </div>
+                    <div class="metric-card glow-red">
+                        <div class="metric-icon"><i class="fa-solid fa-unlock-keyhole"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-title">Failed Logins</span>
+                            <span class="metric-value" id="val-failed-logins">0</span>
+                        </div>
+                    </div>
+                    <div class="metric-card glow-amber">
+                        <div class="metric-icon"><i class="fa-solid fa-burst"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-title">Brute Force Alerts</span>
+                            <span class="metric-value" id="val-brute-forces">0</span>
+                        </div>
+                    </div>
+                    <div class="metric-card glow-cyan">
+                        <div class="metric-icon"><i class="fa-solid fa-user-secret"></i></div>
+                        <div class="metric-info">
+                            <span class="metric-title">Active IOC Matches</span>
+                            <span class="metric-value" id="val-active-threats">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Area -->
+                <div class="charts-row">
+                    <div class="chart-container glassmorphism col-8">
+                        <h3>Alert Severity Trend</h3>
+                        <canvas id="chart-severity-trend"></canvas>
+                    </div>
+                    <div class="chart-container glassmorphism col-4">
+                        <h3>Severity Breakdown</h3>
+                        <canvas id="chart-severity-pie"></canvas>
+                    </div>
+                </div>
+
+                <!-- Lower Layout Split -->
+                <div class="split-row">
+                    <div class="list-container glassmorphism col-6">
+                        <h3>Live Security Alerts Stream</h3>
+                        <div class="scroll-table-container">
+                            <table class="dashboard-table">
+                                <thead>
+                                    <tr>
+                                        <th>Timestamp</th>
+                                        <th>Source IP</th>
+                                        <th>Severity</th>
+                                        <th>Rule Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="live-alerts-tbody">
+                                    <!-- Populated via WS -->
+                                    <tr class="empty-state">
+                                        <td colspan="4">Waiting for real-time security events...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="list-container glassmorphism col-6">
+                        <h3>Top 10 Risk Ranked IPs</h3>
+                        <table class="dashboard-table">
+                            <thead>
+                                <tr>
+                                    <th>IP Address</th>
+                                    <th>Threat Score</th>
+                                    <th>Classification</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="top-ips-tbody">
+                                <!-- Populated dynamically -->
+                                <tr class="empty-state">
+                                    <td colspan="4">No security threats currently evaluated.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: Alerts (Detailed List) -->
+            <section class="tab-pane" id="tab-alerts">
+                <div class="filter-bar glassmorphism">
+                    <div class="filter-group">
+                        <label for="filter-severity">Severity:</label>
+                        <select id="filter-severity">
+                            <option value="">All Severities</option>
+                            <option value="Low">Low</option>
+                            <option value="Medium">Medium</option>
+                            <option value="High">High</option>
+                            <option value="Critical">Critical</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="filter-status">Status:</label>
+                        <select id="filter-status">
+                            <option value="">All Statuses</option>
+                            <option value="New">New</option>
+                            <option value="Acknowledged">Acknowledged</option>
+                            <option value="Closed">Closed</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-secondary" id="btn-refresh-alerts"><i class="fa-solid fa-arrows-rotate"></i> Reload Alerts</button>
+                </div>
+
+                <div class="table-card glassmorphism">
+                    <table class="dashboard-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Rule Trigger</th>
+                                <th>Source IP</th>
+                                <th>Severity</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailed-alerts-tbody">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- TAB: Incidents -->
+            <section class="tab-pane" id="tab-incidents">
+                <div class="incident-split">
+                    <!-- Left: Incidents list -->
+                    <div class="incident-list-container col-7 glassmorphism">
+                        <div class="panel-header">
+                            <h3>Active Incident Investigations</h3>
+                            <button class="btn btn-primary btn-sm" id="btn-new-incident-modal"><i class="fa-solid fa-plus"></i> New Incident</button>
+                        </div>
+                        <div class="scroll-table-container">
+                            <table class="dashboard-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Incident Title</th>
+                                        <th>Severity</th>
+                                        <th>Status</th>
+                                        <th>Last Updated</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="incidents-tbody">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Right: Incident Detail & AI Summary -->
+                    <div class="incident-detail-container col-5 glassmorphism" id="incident-detail-panel">
+                        <div class="empty-state-panel" id="incident-detail-empty">
+                            <i class="fa-solid fa-folder-open icon"></i>
+                            <p>Select an incident to view investigation metrics, update statuses, or generate AI analyst write-ups.</p>
+                        </div>
+                        <div class="incident-detail-content" id="incident-detail-content" style="display: none;">
+                            <h3 id="inc-det-title">Incident Title</h3>
+                            <span class="badge" id="inc-det-severity">Severity</span>
+                            <span class="badge" id="inc-det-status">Status</span>
+                            <p class="inc-desc" id="inc-det-desc">Description of the incident goes here...</p>
+                            
+                            <hr class="divider">
+
+                            <div class="detail-group">
+                                <h4>Associated Alerts</h4>
+                                <ul id="inc-det-alerts-list" class="associated-alerts-list">
+                                    <!-- Populated dynamically -->
+                                </ul>
+                            </div>
+
+                            <hr class="divider">
+
+                            <div class="actions-group">
+                                <h4>Incident Controls</h4>
+                                <div class="form-row">
+                                    <select id="inc-action-status">
+                                        <option value="Open">Open</option>
+                                        <option value="Investigating">Investigating</option>
+                                        <option value="Contained">Contained</option>
+                                        <option value="Resolved">Resolved</option>
+                                    </select>
+                                    <button class="btn btn-secondary btn-sm" id="btn-save-inc-status">Update Status</button>
+                                </div>
+                                <button class="btn btn-accent btn-block" id="btn-generate-ai-writeup"><i class="fa-solid fa-wand-magic-sparkles"></i> Generate AI Investigation Report</button>
+                            </div>
+
+                            <div class="ai-report-box" id="ai-writeup-box" style="display: none;">
+                                <h4>AI Security Analyst Report</h4>
+                                <pre id="ai-writeup-content"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: Risk Scores -->
+            <section class="tab-pane" id="tab-threat-scores">
+                <div class="threat-scores-split">
+                    <!-- Left: IP scores table -->
+                    <div class="table-card glassmorphism col-8">
+                        <h3>Dynamic Host Threat Scores</h3>
+                        <table class="dashboard-table">
+                            <thead>
+                                <tr>
+                                    <th>IP / Entity</th>
+                                    <th>Score (0-100)</th>
+                                    <th>Risk Level</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scores-table-tbody">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Right: AI Threat explainer -->
+                    <div class="panel-card glassmorphism col-4" id="ai-threat-explainer-panel">
+                        <div class="empty-state-panel" id="explainer-empty">
+                            <i class="fa-solid fa-brain icon"></i>
+                            <p>Select an IP to get a full AI Security Analyst breakdown including contributory risk variables, MITRE ATT&CK mapping, and containment suggestions.</p>
+                        </div>
+                        <div class="explainer-content" id="explainer-content" style="display: none;">
+                            <h3 id="explain-ip-val">IP Explainer</h3>
+                            <button class="btn btn-accent btn-block" id="btn-load-ai-explainer"><i class="fa-solid fa-wand-magic-sparkles"></i> Query AI Analyst Explanation</button>
+                            <div class="ai-explanation-box" id="ai-explanation-box" style="display: none;">
+                                <div class="scroll-box" id="ai-explanation-text"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: IOCs -->
+            <section class="tab-pane" id="tab-iocs">
+                <div class="ioc-layout">
+                    <!-- Add IOC -->
+                    <div class="card glassmorphism col-4">
+                        <h3>Block a New Indicator (IOC)</h3>
+                        <form id="form-add-ioc">
+                            <div class="form-group">
+                                <label for="ioc-type">IOC Type:</label>
+                                <select id="ioc-type" required>
+                                    <option value="IP">IP Address</option>
+                                    <option value="Domain">Domain</option>
+                                    <option value="Hash">MD5/SHA256 Hash</option>
+                                    <option value="URL">URL</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="ioc-value">Value:</label>
+                                <input type="text" id="ioc-value" placeholder="e.g. 198.51.100.77" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="ioc-feed">Intelligence Feed Name:</label>
+                                <input type="text" id="ioc-feed" value="Local Threat Intel Feed" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="ioc-risk">Threat Risk Score (0-100):</label>
+                                <input type="number" id="ioc-risk" value="80" min="0" max="100" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-block"><i class="fa-solid fa-ban"></i> Publish IOC Block</button>
+                        </form>
+                    </div>
+
+                    <!-- IOC Blocklist Table -->
+                    <div class="card glassmorphism col-8">
+                        <h3>Currently Blocked Security Indicators</h3>
+                        <div class="scroll-table-container">
+                            <table class="dashboard-table">
+                                <thead>
+                                    <tr>
+                                        <th>IOC Value</th>
+                                        <th>Type</th>
+                                        <th>Intel Feed</th>
+                                        <th>Risk Score</th>
+                                        <th>Blocked At</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="iocs-tbody">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL: LOGIN / REGISTER -->
+    <div class="modal" id="login-modal">
+        <div class="modal-content glassmorphism">
+            <span class="close-modal" id="close-login-modal">&times;</span>
+            <div class="auth-tabs">
+                <button class="auth-tab-btn active" id="tab-btn-signin">Sign In</button>
+                <button class="auth-tab-btn" id="tab-btn-signup">Register Analyst</button>
+            </div>
+
+            <!-- Signin Form -->
+            <form id="form-signin">
+                <h3>Access Security Operations</h3>
+                <div class="form-group">
+                    <label for="signin-username">Username:</label>
+                    <input type="text" id="signin-username" required>
+                </div>
+                <div class="form-group">
+                    <label for="signin-password">Password:</label>
+                    <input type="password" id="signin-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Authenticate Session</button>
+            </form>
+
+            <!-- Signup Form -->
+            <form id="form-signup" style="display: none;">
+                <h3>Register Security Analyst</h3>
+                <div class="form-group">
+                    <label for="signup-username">Username:</label>
+                    <input type="text" id="signup-username" required>
+                </div>
+                <div class="form-group">
+                    <label for="signup-email">Email:</label>
+                    <input type="email" id="signup-email" required>
+                </div>
+                <div class="form-group">
+                    <label for="signup-role">Role:</label>
+                    <select id="signup-role">
+                        <option value="Analyst">SOC Analyst</option>
+                        <option value="Admin">SIEM Admin (Root)</option>
+                        <option value="Viewer">Viewer (Auditor)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="signup-password">Password:</label>
+                    <input type="password" id="signup-password" required>
+                </div>
+                <button type="submit" class="btn btn-accent btn-block">Submit Application</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: NEW INCIDENT -->
+    <div class="modal" id="incident-modal">
+        <div class="modal-content glassmorphism">
+            <span class="close-modal" id="close-incident-modal">&times;</span>
+            <h3>Declare Security Incident</h3>
+            <form id="form-create-incident">
+                <div class="form-group">
+                    <label for="inc-title">Incident Title:</label>
+                    <input type="text" id="inc-title" placeholder="e.g. Host Compromise via SSH Stuffing" required>
+                </div>
+                <div class="form-group">
+                    <label for="inc-desc">Incident Scope / Description:</label>
+                    <textarea id="inc-desc" rows="4" placeholder="Document initial scoping analysis, impact endpoints, etc." required></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="inc-severity">Declared Severity:</label>
+                    <select id="inc-severity" required>
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                        <option value="Critical">Critical</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Select Contributory Alerts (Hold Ctrl / Cmd to multi-select):</label>
+                    <select id="inc-alerts-select" multiple required style="height: 120px;">
+                        <!-- Alerts populated dynamically -->
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Declare Incident Ticket</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="app.js"></script>
+</body>
+</html>

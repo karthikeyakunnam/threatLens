@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  # Database Service
+  db:
+    image: postgres:15-alpine
+    container_name: threatlens_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: threatlenspassword123
+      POSTGRES_DB: threatlens
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Backend API & WebSocket Service
+  backend:
+    build: .
+    container_name: threatlens_backend
+    restart: unless-stopped
+    command: >
+      sh -c "python scripts/init_db.py && uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:threatlenspassword123@db:5432/threatlens
+      - OLLAMA_HOST=http://host.docker.internal:11434
+    depends_on:
+      - db
+
+  # Streamlit Analyst Dashboard Service
+  frontend:
+    build: .
+    container_name: threatlens_frontend
+    restart: unless-stopped
+    command: streamlit run frontend/app.py --server.port 8501 --server.address 0.0.0.0
+    ports:
+      - "8501:8501"
+    environment:
+      - API_BASE=http://backend:8000/api/v1
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
